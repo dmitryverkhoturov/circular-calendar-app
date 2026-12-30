@@ -4,3 +4,6 @@ local.properties
 *.iml
 .kotlin/
 tools/out/
+ios/build/
+ios/*.xcodeproj/
+ios/out/

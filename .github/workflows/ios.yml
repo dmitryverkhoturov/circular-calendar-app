@@ -1,0 +1,69 @@
+name: iPadOS
+on:
+  push:
+    branches: [dev, main, "feature/**"]
+    paths: ["ios/**", ".github/workflows/ios.yml", "app/src/main/res/font/**", "app/src/main/assets/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: ios
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: which xcodegen || brew install xcodegen
+      - run: xcodegen generate
+      - name: Build an unsigned ipa
+        run: |
+          set -o pipefail
+          xcodebuild build -project CircularCalendar.xcodeproj -scheme CircularCalendar -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO \
+            | tee build.log | grep -E "error:|warning:.*Sources|BUILD" || { grep -E "error:" build.log; exit 1; }
+          mkdir -p out/Payload
+          cp -R build/dd/Build/Products/Release-iphoneos/CircularCalendar.app out/Payload/
+          cd out && zip -qr CircularCalendar.ipa Payload && ls -la CircularCalendar.ipa
+      - uses: actions/upload-artifact@v4
+        with: { name: ipa, path: ios/out/CircularCalendar.ipa }
+  test:
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: which xcodegen || brew install xcodegen
+      - run: xcodegen generate
+      - name: Pick an iPad simulator
+        run: |
+          xcodebuild -version
+          xcrun simctl list devices available | grep -E "^--|iPad"
+          U=$(xcrun simctl list devices available | grep -E "iPad (Air 11|Pro 11|\()" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          echo "UDID=$U" >> "$GITHUB_ENV"
+          xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b
+      - name: Tests
+        run: |
+          set -o pipefail
+          mkdir -p out
+          xcodebuild test -project CircularCalendar.xcodeproj -scheme CircularCalendar -destination "id=$UDID" \
+            -derivedDataPath build/dd -resultBundlePath out/tests.xcresult -parallel-testing-enabled NO > out/test.log 2>&1; R=$?
+          grep -E "error:|SEAM|TILE |fps=|Test Case.*(passed|failed)|\*\* TEST" out/test.log || tail -50 out/test.log
+          exit $R
+      - name: Screenshots
+        if: always()
+        run: |
+          xcrun xcresulttool export attachments --path out/tests.xcresult --output-path out/attachments || true
+          APP=build/dd/Build/Products/Debug-iphonesimulator/CircularCalendar.app
+          [ -d "$APP" ] && xcrun simctl install "$UDID" "$APP" && bash shots.sh "$UDID" out/shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: |
+            ios/out/shots
+            ios/out/attachments
+            ios/out/test.log
