@@ -19,6 +19,7 @@ for p in $PRESETS; do
   shot "${n}_days"  -dbgPreset $i -dbgZoom 22 -dbgTh 1.476 -dbgRf 0.95 -dbgSecs 475200
   shot "${n}_near"  -dbgPreset $i -dbgZoom 52 -dbgTh 1.5626 -dbgRf 0.96 -dbgNoon 1
 done
+[ "${DEEP:-1}" = 1 ] || exit 0
 shot hours   -dbgZoom 400 -dbgRf 0.96
 shot minutes -dbgZoom 12000 -dbgRf 0.96
 shot seconds -dbgZoom 400000 -dbgRf 0.96
