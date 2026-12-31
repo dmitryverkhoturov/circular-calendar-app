@@ -35,7 +35,10 @@ final class RenderTests: XCTestCase {
                 let s = levelScale(level)
                 let a = sc.tm.angleOf(sc.tm.nowFrac + secs / sc.tm.totalSec)
                 // Whole-pixel camera, so that tiles land exactly on the pixel grid.
-                let ox = (Double(W) / 2 - cos(a) * g.outerR * rf * s).rounded(), oy = (Double(H) / 2 - sin(a) * g.outerR * rf * s).rounded()
+                let rs: Double = g.outerR * rf * s
+                let ox: Double = (512.0 - cos(a) * rs).rounded()
+                let oy: Double = (512.0 - sin(a) * rs).rounded()
+                func cell(_ v: Double) -> Int { Int((v / TILE_D).rounded(.down)) }
 
                 let ref = makeContext(W, H)
                 ref.translateBy(x: Double(W) / 2, y: Double(H) / 2)
@@ -45,8 +48,8 @@ final class RenderTests: XCTestCase {
                 WheelPainter(ref, w: sc.w, h: sc.h, tm: sc.tm, settings: sc.settings, look: sc.look, events: sc.events, lod: lod).draw()
 
                 let til = makeContext(W, H)
-                for j in Int((-oy / TILE_D).rounded(.down))...Int(((Double(H) - oy) / TILE_D).rounded(.down)) {
-                    for i in Int((-ox / TILE_D).rounded(.down))...Int(((Double(W) - ox) / TILE_D).rounded(.down)) {
+                for j in cell(-oy)...cell(1023 - oy) {
+                    for i in cell(-ox)...cell(1023 - ox) {
                         let t = renderTile(sc, TileKey(l: level, i: i, j: j))
                         func put(_ im: CGImage, _ alpha: Double) {
                             til.saveGState()
@@ -63,7 +66,8 @@ final class RenderTests: XCTestCase {
                 let p = pixels(ref), q = pixels(til)
                 var bad = 0, inked = 0
                 for k in stride(from: 0, to: p.count, by: 4) {
-                    let d = max(abs(Int(p[k]) - Int(q[k])), abs(Int(p[k + 1]) - Int(q[k + 1])), abs(Int(p[k + 2]) - Int(q[k + 2])))
+                    var d = 0
+                    for n in k..<(k + 3) { d = max(d, abs(Int(p[n]) - Int(q[n]))) }
                     if d > 40 { bad += 1 }
                     if p[k + 3] > 0 { inked += 1 }
                 }
@@ -85,7 +89,7 @@ final class RenderTests: XCTestCase {
                     let r = g.outerR * 0.93 * levelScale(level)
                     var ms: [Double] = []
                     for k in 0..<16 {
-                        let a = Double(k) / 16 * 2 * .pi
+                        let a: Double = Double(k) * .pi / 8
                         let key = TileKey(l: level, i: Int((cos(a) * r / TILE_D).rounded(.down)), j: Int((sin(a) * r / TILE_D).rounded(.down)))
                         ms.append(renderTile(sc, key).ms)
                     }

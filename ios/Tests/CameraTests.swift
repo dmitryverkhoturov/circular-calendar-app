@@ -24,6 +24,20 @@ final class CameraTests: XCTestCase {
         for (i, p) in pts.enumerated() { c.touchMove([Touch(id: 1, x: p.0, y: p.1)], t + Double(i) * dt) }
         c.touchUp([], x: pts.last!.0, y: pts.last!.1, t + Double(pts.count - 1) * dt + hold)
     }
+    /// Points along the ring, step radians apart.
+    private func ring(_ r: Double, _ step: Double) -> [(Double, Double)] {
+        var out: [(Double, Double)] = []
+        for i in 0...30 {
+            let a: Double = Double(i) * step
+            out.append((820.0 + r * cos(a), 1180.0 + r * sin(a)))
+        }
+        return out
+    }
+    private func line(_ n: Int, dx: Double = 0, dy: Double = 0, from: (Double, Double)) -> [(Double, Double)] {
+        var out: [(Double, Double)] = []
+        for i in 0...n { out.append((from.0 + Double(i) * dx, from.1 + Double(i) * dy)) }
+        return out
+    }
     /// Two fingers around (x, y): spread ×k and turn by deg.
     private func pinch(_ k: Double, _ deg: Double, _ x: Double = 700, _ y: Double = 900) {
         func at(_ u: Double) -> [Touch] {
@@ -58,7 +72,7 @@ final class CameraTests: XCTestCase {
 
     func testDoubleTapAndDragZoomsWithOneFinger() {
         tap(900, 900, 1)
-        drag((0...45).map { (900, 900 + Double($0) * 8) }, 1.18, hold: 0.2) // 360 px = 180 pt
+        drag(line(45, dy: 8, from: (900, 900)), 1.18, hold: 0.2) // 360 px = 180 pt
         settle()
         XCTAssertEqual(c.cam.s, 2, accuracy: 0.12)
     }
@@ -85,12 +99,12 @@ final class CameraTests: XCTestCase {
 
     func testRingDragRotatesAndHoleDragPans() {
         let r = c.geom.outerR * 0.8
-        drag((0...30).map { i in (c.cam.ox + r * cos(Double(i) * 0.01), c.cam.oy + r * sin(Double(i) * 0.01)) }, 1, hold: 0.3)
+        drag(ring(r, 0.01), 1, hold: 0.3)
         settle()
         XCTAssertEqual(c.cam.th, 0.3, accuracy: 0.01)
         XCTAssertEqual(c.cam.ox, 820, accuracy: 1e-6)
         let th = c.cam.th
-        drag((0...30).map { (820 + Double($0) * 4, 1180) }, 5, hold: 0.3)
+        drag(line(30, dx: 4, from: (820, 1180)), 5, hold: 0.3)
         settle()
         XCTAssertEqual(c.cam.th, th)
         XCTAssertGreaterThan(c.cam.ox, 900)
@@ -100,7 +114,7 @@ final class CameraTests: XCTestCase {
         func spin(hold: Double, _ t: Double) -> Double {
             c.cam = CameraState(ox: 820, oy: 1180)
             let r = c.geom.outerR * 0.8
-            drag((0...30).map { i in (820 + r * cos(Double(i) * 0.02), 1180 + r * sin(Double(i) * 0.02)) }, t, hold: hold)
+            drag(ring(r, 0.02), t, hold: hold)
             let released = c.cam.th
             settle()
             return c.cam.th - released
@@ -119,7 +133,7 @@ final class CameraTests: XCTestCase {
     }
 
     func testWheelCannotBeLost() {
-        for i in 0..<20 { drag((0...20).map { (820 + Double($0) * 40, 1180) }, Double(i) * 2) ; settle() }
+        for i in 0..<20 { drag(line(20, dx: 40, from: (820, 1180)), Double(i) * 2) ; settle() }
         XCTAssertLessThan(c.boundsCorrection().over, 1)
         XCTAssertTrue(c.cam.ox.isFinite)
     }

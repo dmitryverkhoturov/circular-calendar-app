@@ -17,7 +17,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: which xcodegen || brew install xcodegen
       - run: xcodegen generate
       - name: Build an unsigned ipa
@@ -39,7 +39,7 @@ jobs:
       matrix:
         part: [unit, ui, shots-a, shots-b]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: which xcodegen || brew install xcodegen
       - run: xcodegen generate
       - name: Boot an iPad simulator
