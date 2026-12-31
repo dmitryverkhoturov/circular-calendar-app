@@ -73,8 +73,8 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
       - name: Ride and screenshots
         run: |
-          A=build/dd/Build/Products/Release-iphonesimulator/CircularCalendar.app
-          bash perf.sh "$UDID" "$A" out; R=$?
+          R=0; A=build/dd/Build/Products/Release-iphonesimulator/CircularCalendar.app
+          bash perf.sh "$UDID" "$A" out || R=$?
           PRESETS="3:plum 6:classic" DEEP=0 bash shots.sh "$UDID" out/shots
           exit $R
       - uses: actions/upload-artifact@v4
@@ -100,24 +100,24 @@ jobs:
       - name: Build
         run: |
           set -o pipefail
-          xcodebuild build-for-testing -project CircularCalendar.xcodeproj -scheme CircularCalendar -destination "id=$UDID" \
+          xcodebuild build-for-testing -configuration Release ENABLE_TESTABILITY=YES -project CircularCalendar.xcodeproj -scheme CircularCalendar -destination "id=$UDID" \
             -derivedDataPath build/dd > build.log 2>&1 || { grep -E "error:" build.log | sort -u; exit 1; }
           xcrun simctl bootstatus "$UDID" -b
           mkdir -p out
       - name: Tests
         if: matrix.part == 'unit' || matrix.part == 'ui'
         run: |
-          T=$([ ${{ matrix.part }} = unit ] && echo UnitTests || echo UITests)
+          R=0; T=$([ ${{ matrix.part }} = unit ] && echo UnitTests || echo UITests)
           xcodebuild test-without-building -project CircularCalendar.xcodeproj -scheme CircularCalendar -destination "id=$UDID" \
-            -derivedDataPath build/dd -only-testing:$T -resultBundlePath out/tests.xcresult -parallel-testing-enabled NO > out/test.log 2>&1; R=$?
+            -derivedDataPath build/dd -only-testing:$T -resultBundlePath out/tests.xcresult -parallel-testing-enabled NO -configuration Release > out/test.log 2>&1 || R=$?
           grep -E "error:|SEAM|TILE |fps=|Test Case.*(passed|failed)|\*\* TEST" out/test.log || tail -50 out/test.log
           xcrun xcresulttool export attachments --path out/tests.xcresult --output-path out/attachments || true
-          rm -rf out/tests.xcresult
+          rm -rf out/tests.xcresult; (cd out/attachments && ls | wc -l) || true
           exit $R
       - name: Screenshots
         if: startsWith(matrix.part, 'shots')
         run: |
-          xcrun simctl install "$UDID" build/dd/Build/Products/Debug-iphonesimulator/CircularCalendar.app
+          xcrun simctl install "$UDID" build/dd/Build/Products/Release-iphonesimulator/CircularCalendar.app
           if [ ${{ matrix.part }} = shots-a ]; then P="0:dusk 1:cartoon 2:paper"; D=1; else P="3:plum 4:ink 5:chalk 6:classic"; D=0; fi
           PRESETS="$P" DEEP=$D bash shots.sh "$UDID" out/shots
       - uses: actions/upload-artifact@v4
