@@ -109,7 +109,8 @@ jobs:
         run: |
           R=0; T=$([ ${{ matrix.part }} = unit ] && echo UnitTests || echo UITests)
           xcodebuild test-without-building -project CircularCalendar.xcodeproj -scheme CircularCalendar -destination "id=$UDID" \
-            -derivedDataPath build/dd -only-testing:$T -resultBundlePath out/tests.xcresult -parallel-testing-enabled NO -configuration Release > out/test.log 2>&1 || R=$?
+            -derivedDataPath build/dd -only-testing:$T -resultBundlePath out/tests.xcresult -parallel-testing-enabled NO -configuration Release \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 180 -maximum-test-execution-time-allowance 240 > out/test.log 2>&1 || R=$?
           grep -E "error:|SEAM|TILE |fps=|Test Case.*(passed|failed)|\*\* TEST" out/test.log || tail -50 out/test.log
           xcrun xcresulttool export attachments --path out/tests.xcresult --output-path out/attachments || true
           rm -rf out/tests.xcresult; (cd out/attachments && ls | wc -l) || true

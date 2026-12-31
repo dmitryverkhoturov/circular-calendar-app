@@ -101,7 +101,10 @@ final class CameraTests: XCTestCase {
         let r = c.geom.outerR * 0.8
         drag(ring(r, 0.01), 1, hold: 0.3)
         settle()
-        XCTAssertEqual(c.cam.th, 0.3, accuracy: 0.01)
+        // The first 10 pt decide between turning and panning and are not applied (same on Android).
+        let lost = 10 * c.density / r + 0.011
+        XCTAssertLessThanOrEqual(c.cam.th, 0.3 + 1e-6)
+        XCTAssertGreaterThan(c.cam.th, 0.3 - lost)
         XCTAssertEqual(c.cam.ox, 820, accuracy: 1e-6)
         let th = c.cam.th
         drag(line(30, dx: 4, from: (820, 1180)), 5, hold: 0.3)
@@ -141,10 +144,9 @@ final class CameraTests: XCTestCase {
     /// The result must not depend on the refresh rate.
     func testPhysicsIsFrameRateIndependent() {
         func run(_ hz: Double) -> Double {
-            c.cam = CameraState(ox: 820, oy: 1180); c.stop()
+            setUp()
             tap(1100, 1500, 1); tap(1100, 1500, 1.18)
-            var t = 0.0
-            while t < 0.1 { c.step(1 / hz); t += 1 / hz }
+            for _ in 0..<Int(hz / 10) { c.step(1 / hz) }
             return c.cam.s
         }
         XCTAssertEqual(run(60), run(120), accuracy: 0.03)
