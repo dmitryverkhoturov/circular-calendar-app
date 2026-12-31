@@ -148,7 +148,9 @@ final class AppModel: ObservableObject {
                                  name, s.fps, s.slow, s.frames, s.worstMs, s.mainMs, s.maxMainMs, s.fallbackFrames, s.holeFrames, w.tileMs))
             w.resetStats()
         }
+        var warm = 0.0
         w.script = { [weak self] dt in
+            if phase < 0 && !w.isSettled && warm < 5 { warm += dt; return true } // the ride starts from a finished picture
             t += dt
             let p = Int(t / 4)
             if p < phases.count {
