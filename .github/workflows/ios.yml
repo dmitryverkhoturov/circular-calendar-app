@@ -31,6 +31,55 @@ jobs:
           cd out && zip -qr CircularCalendar.ipa Payload && ls -la CircularCalendar.ipa
       - uses: actions/upload-artifact@v4
         with: { name: ipa, path: ios/out/CircularCalendar.ipa }
+  perf:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - run: which xcodegen || brew install xcodegen
+      - run: xcodegen generate
+      - name: Release build and boot
+        run: |
+          U=$(xcrun simctl list devices available | grep -E "iPad (Air 11|Pro 11|\()" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          echo "UDID=$U" >> "$GITHUB_ENV"
+          xcrun simctl boot "$U"
+          xcodebuild build -project CircularCalendar.xcodeproj -scheme CircularCalendar -configuration Release \
+            -destination "id=$U" -derivedDataPath build/dd > build.log 2>&1 || { grep -E "error:" build.log | sort -u; exit 1; }
+          xcrun simctl bootstatus "$U" -b
+      - name: Ride
+        run: bash perf.sh "$UDID" build/dd/Build/Products/Release-iphonesimulator/CircularCalendar.app out 
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: perf, path: ios/out }
+  # The oldest supported system on an iPad that stops at it.
+  old-ipad:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - run: which xcodegen || brew install xcodegen
+      - run: xcodegen generate
+      - name: Get iPadOS 17.5
+        run: |
+          xcodebuild -downloadPlatform iOS -buildVersion 17.5 | tail -2
+          xcrun simctl list runtimes
+          U=$(xcrun simctl create old com.apple.CoreSimulator.SimDeviceType.iPad--6th-generation- com.apple.CoreSimulator.SimRuntime.iOS-17-5)
+          echo "UDID=$U" >> "$GITHUB_ENV"
+          xcrun simctl boot "$U"
+      - name: Build
+        run: |
+          xcodebuild build -project CircularCalendar.xcodeproj -scheme CircularCalendar -configuration Release \
+            -destination "id=$UDID" -derivedDataPath build/dd > build.log 2>&1 || { grep -E "error:" build.log | sort -u; exit 1; }
+          xcrun simctl bootstatus "$UDID" -b
+      - name: Ride and screenshots
+        run: |
+          A=build/dd/Build/Products/Release-iphonesimulator/CircularCalendar.app
+          bash perf.sh "$UDID" "$A" out; R=$?
+          PRESETS="3:plum 6:classic" DEEP=0 bash shots.sh "$UDID" out/shots
+          exit $R
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: old-ipad, path: ios/out }
   test:
     runs-on: macos-26
     timeout-minutes: 40

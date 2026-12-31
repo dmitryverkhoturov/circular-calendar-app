@@ -20,8 +20,9 @@ for p in $PRESETS; do
   shot "${n}_near"  -dbgPreset $i -dbgZoom 52 -dbgTh 1.5626 -dbgRf 0.96 -dbgNoon 1
 done
 [ "${DEEP:-1}" = 1 ] || exit 0
-shot hours   -dbgZoom 400 -dbgRf 0.96
-shot minutes -dbgZoom 12000 -dbgRf 0.96
-shot seconds -dbgZoom 400000 -dbgRf 0.96
-shot earth   -dbgZoom 600000 -dbgRf 1.0423
-shot solar   -dbgZoom 0.03 -dbgRf 0 -dbgOrbits YES
+shot hours   -dbgZoom 400 -dbgRow 2
+shot minutes -dbgZoom 12000 -dbgRow 3
+shot seconds -dbgZoom 400000 -dbgRow 4
+shot earth   -dbgZoom 12000 -dbgRf 1.0423
+shot moon    -dbgZoom 150 -dbgRf 1.0423 -dbgOrbits YES
+shot solar   -dbgZoom 0.1 -dbgRf 0 -dbgOrbits YES

@@ -314,8 +314,8 @@ final class WheelPainter {
         let needMask = (ds.ring || ds.grad < 0.999) && lod.rMin < maskEnd
         if needMask { c.saveGState(); c.beginTransparencyLayer(auxiliaryInfo: nil) }
 
-        slice(0, nowFrac, lk.sectorPast)
-        slice(nowFrac, 1, lk.sectorFuture)
+        slice(nowFrac - 0.5, nowFrac, lk.sectorPast)
+        slice(nowFrac, nowFrac + 0.5, lk.sectorFuture)
 
         if lk.monthAlpha > 0 {
             setStroke(c, lk.line, lk.monthAlpha, lineW(1.6, 1))
@@ -448,7 +448,10 @@ final class WheelPainter {
             let f0 = monthFrac(m), f1 = monthFrac(m + 1)
             if !visible(f0, f1) { continue }
             let a = tm.angleOf((f0 + f1) / 2)
-            main.setFillColor(cg(f1 <= nowFrac ? lk.labelPast : lk.labelFuture))
+            // The month nearest to now decides: in December "January" is the next one.
+            let mid = (f0 + f1) / 2
+            let end = f1 - (mid - nowFrac + 0.5).rounded(.down)
+            main.setFillColor(cg(end <= nowFrac ? lk.labelPast : lk.labelFuture))
             arcText(lk.font.caps ? monthNames[m - 1].uppercased() : monthNames[m - 1], a, r, size: size,
                     dy: face.centre * size, spacing: lk.font.spacing, bottom: onBottom(a), main)
         }

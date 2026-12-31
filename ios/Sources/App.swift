@@ -79,7 +79,12 @@ final class AppModel: ObservableObject {
                 let now = Civil.now()
                 secs = Civil.startOfDay(now) + (n + 0.5) * Civil.day - now
             }
-            c.look(zoom: z, secs: secs, rf: Debug.number("dbgRf") ?? 1, th: Debug.number("dbgTh") ?? 0)
+            var rf = Debug.number("dbgRf") ?? 1
+            if let row = Debug.number("dbgRow") { // label row: 1 day, 2 hours, 3 minutes, 4 seconds
+                let year = TimeMap(now: Civil.now(), settings).totalSec
+                rf = timeLabelRows(c.geom.outerR, year, wheel.look.face.digitH)[clamp(Int(row), 1, 4) - 1] / c.geom.outerR
+            }
+            c.look(zoom: z, secs: secs, rf: rf, th: Debug.number("dbgTh") ?? 0)
             if let x = Debug.number("dbgCx") { c.cam.ox = c.w * x }
             if let y = Debug.number("dbgCy") { c.cam.oy = c.h * y }
         }
