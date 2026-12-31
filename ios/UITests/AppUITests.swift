@@ -32,6 +32,13 @@ final class AppUITests: XCTestCase {
         XCTAssertEqual(app.state, .runningForeground)
     }
 
+    /// The panel itself, opened without a tap: tells a broken panel from a broken button.
+    func testSettingsPanelOpensByItself() {
+        let app = launch(["-dbgSettings", "YES"])
+        XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 10))
+        shot("settings_auto")
+    }
+
     func testSettingsPanel() {
         let app = launch([])
         app.buttons["settings"].tap()

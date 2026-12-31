@@ -186,24 +186,41 @@ final class AppModel: ObservableObject {
     }
 }
 
+/// The wheel and the settings button. The button is a UIKit sibling of the wheel, so its touches never go to the wheel.
 private struct WheelHost: UIViewRepresentable {
     let model: AppModel
+    let dark: Bool, open: Bool
+
     final class Container: UIView {
         weak var model: AppModel?
+        let gear = UIButton(type: .system)
+
+        func setUp(_ m: AppModel) {
+            model = m
+            addSubview(m.wheel)
+            gear.setImage(UIImage(systemName: "gearshape", withConfiguration: UIImage.SymbolConfiguration(pointSize: 18)), for: .normal)
+            gear.accessibilityIdentifier = "settings"
+            gear.accessibilityLabel = tr("Settings", "Настройки")
+            gear.addAction(UIAction { [weak self] _ in self?.model?.showSettings = true }, for: .primaryActionTriggered)
+            addSubview(gear)
+        }
         override func layoutSubviews() {
             super.layoutSubviews()
-            subviews.first?.frame = bounds
-            subviews.first?.layoutIfNeeded()
+            model?.wheel.frame = bounds
+            model?.wheel.layoutIfNeeded()
+            gear.frame = CGRect(x: window.map { max(8, $0.safeAreaInsets.left) } ?? 8, y: window?.safeAreaInsets.top ?? 0, width: 44, height: 44)
             model?.wheelDidLayout()
         }
     }
     func makeUIView(context: Context) -> Container {
         let v = Container()
-        v.model = model
-        v.addSubview(model.wheel)
+        v.setUp(model)
         return v
     }
-    func updateUIView(_ v: Container, context: Context) {}
+    func updateUIView(_ v: Container, context: Context) {
+        v.gear.tintColor = dark ? .white : .black
+        v.gear.alpha = open ? 0.75 : 0.35
+    }
 }
 
 struct MainScreen: View {
@@ -212,19 +229,18 @@ struct MainScreen: View {
     var body: some View {
         let dark = BACKDROPS[model.settings.design.backdrop].dark
         ZStack(alignment: .topLeading) {
-            WheelHost(model: model).ignoresSafeArea()
-            Button { model.showSettings = true } label: {
-                Image(systemName: "gearshape").font(.system(size: 18)).frame(width: 44, height: 44).contentShape(Rectangle())
-            }
-            .foregroundStyle(dark ? .white : .black)
-            .opacity(model.showSettings ? 0.75 : 0.35)
-            .accessibilityIdentifier("settings")
-            .accessibilityLabel(tr("Settings", "Настройки"))
-            .keyboardShortcut(",", modifiers: .command)
-            .popover(isPresented: $model.showSettings, arrowEdge: .top) {
-                SettingsPanel(model: model).frame(minWidth: 380, idealWidth: 400, minHeight: 500, idealHeight: 760)
-            }
-            .padding(.leading, 8)
+            WheelHost(model: model, dark: dark, open: model.showSettings).ignoresSafeArea()
+            // Popover anchor under the gear; the key shortcut lives here too.
+            Button("") { model.showSettings = true }
+                .keyboardShortcut(",", modifiers: .command)
+                .frame(width: 44, height: 44)
+                .opacity(0)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+                .popover(isPresented: $model.showSettings, arrowEdge: .top) {
+                    SettingsPanel(model: model).frame(minWidth: 380, idealWidth: 400, minHeight: 500, idealHeight: 760)
+                }
+                .padding(.leading, 8)
             if !model.benchResult.isEmpty {
                 Text(model.benchResult).font(.system(size: 13, design: .monospaced)).padding().background(.regularMaterial)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
